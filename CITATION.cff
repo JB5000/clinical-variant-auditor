@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+title: "Clinical Variant Auditor"
+message: "Please cite this repository as:"
+authors:
+  - family-names: "Bentes"
+    given-names: "João"
+abstract: "Small clinical variant evidence auditor: consequence, population frequency and ClinVar overlap per variant, rule shown next to every claim, human review gate. Design stage."
+repository-code: "https://github.com/JB5000/clinical-variant-auditor"
+license: "MIT"
+url: "https://github.com/JB5000/clinical-variant-auditor"
