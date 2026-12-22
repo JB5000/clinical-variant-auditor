@@ -7,6 +7,15 @@ follow, and it will be replaced by the full plain-language README
 (question, data, command, results, limitations) once the first
 evidence packages run end to end.
 
+Design documents prepared so far: `docs/DESIGN_NOTE.md`,
+`docs/DATASET_CANDIDATES.md`, `docs/DATASET_SELECTION.md`,
+`docs/EVIDENCE_RULES.md`, `docs/OUTPUT_FORMAT.md`,
+`docs/VARIANT_SET_PROPOSAL.md`, `docs/FREEZE_RECORD.md`,
+`docs/REVIEW_GATE.md` and `docs/SUMMARY_TEMPLATE.md`, plus the
+tested input checkers in `scripts/` (`check_audit_table.py`,
+`summarize_audit.py`). No variant set has been frozen and no
+evidence package has been built yet.
+
 ## Question
 
 For a small public set of variants, can each variant be presented as
