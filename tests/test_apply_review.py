@@ -1,0 +1,75 @@
+import csv
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from apply_review import apply_review
+from check_audit_table import check as check_audit
+
+HEADER = "variant,consequence,population_frequency,clinvar_overlap,source_versions,review_status\n"
+
+
+def audit_row(variant: str) -> str:
+    return (
+        f"{variant},missense,0.001 in gnomAD v4,no match in ClinVar 2024-10,"
+        "gnomAD v4 GRCh38 + ClinVar 2024-10,pending_review\n"
+    )
+
+
+def write_audit(directory: str) -> Path:
+    path = Path(directory) / "audit.csv"
+    path.write_text(HEADER + audit_row("v1") + audit_row("v2"), encoding="utf-8")
+    return path
+
+
+class ApplyReviewTests(unittest.TestCase):
+    def test_decisions_applied_and_output_validates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = write_audit(tmp)
+            decisions = Path(tmp) / "decisions.tsv"
+            decisions.write_text(
+                "variant\tdecision\treason\nv1\tapproved\trule and versions verified\n",
+                encoding="utf-8",
+            )
+            output = Path(tmp) / "reviewed.csv"
+
+            self.assertEqual(apply_review(audit, decisions, output), [])
+            self.assertEqual(check_audit(output), [])
+            with output.open(newline="", encoding="utf-8") as handle:
+                rows = {r["variant"]: r["review_status"] for r in csv.DictReader(handle)}
+            self.assertEqual(rows, {"v1": "approved", "v2": "pending_review"})
+
+    def test_unknown_variant_refuses_and_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = write_audit(tmp)
+            decisions = Path(tmp) / "decisions.tsv"
+            decisions.write_text(
+                "variant\tdecision\treason\nvX\tapproved\tlooked fine\n",
+                encoding="utf-8",
+            )
+            output = Path(tmp) / "reviewed.csv"
+
+            problems = apply_review(audit, decisions, output)
+
+            self.assertTrue(any("unknown variant" in p for p in problems))
+            self.assertFalse(output.exists())
+
+    def test_missing_reason_refuses(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = write_audit(tmp)
+            decisions = Path(tmp) / "decisions.tsv"
+            decisions.write_text("variant\tdecision\treason\nv1\trejected\t\n", encoding="utf-8")
+            output = Path(tmp) / "reviewed.csv"
+
+            problems = apply_review(audit, decisions, output)
+
+            self.assertTrue(any("empty reason" in p for p in problems))
+            self.assertFalse(output.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
