@@ -16,6 +16,12 @@ tested input checkers in `scripts/` (`check_audit_table.py`,
 `summarize_audit.py`). No variant set has been frozen and no
 evidence package has been built yet.
 
+Scripts prepared so far (all tested, none run on real variant data yet):
+`scripts/check_audit_table.py`, `scripts/summarize_audit.py`,
+`scripts/apply_review.py`, `scripts/render_summary.py`,
+`scripts/render_all_summaries.py`, `scripts/check_summary_files.py`
+and `scripts/freeze_block.py`.
+
 ## Question
 
 For a small public set of variants, can each variant be presented as
