@@ -24,6 +24,8 @@ def summary_filename(variant: str) -> str:
 
 
 def check(audit_path: Path, summaries_dir: Path) -> list[str]:
+    if not audit_path.is_file():
+        return [f"input file not found: {audit_path}"]
     problems: list[str] = []
     with audit_path.open(newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
