@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -38,6 +39,44 @@ class RenderSummaryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(ValueError):
                 render_summary(write(tmp, ROW + ROW), "v1")
+
+
+class RenderSummaryEdgeTests(unittest.TestCase):
+    def test_invalid_audit_table_refused_before_render(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "audit.csv"
+            path.write_text(
+                "variant,consequence\nv1,missense\n", encoding="utf-8"
+            )
+            with self.assertRaises(ValueError):
+                render_summary(path, "v1")
+
+
+class RenderSummaryCliTests(unittest.TestCase):
+    def _run_cli(self, variant: str) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write(tmp)
+            return subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "render_summary.py"),
+                    str(path),
+                    variant,
+                ],
+                capture_output=True,
+                text=True,
+            )
+
+    def test_cli_success_prints_summary(self) -> None:
+        result = self._run_cli("v1")
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertIn("**Variant:** `v1`", result.stdout)
+
+    def test_cli_unknown_variant_fails(self) -> None:
+        result = self._run_cli("vX")
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue(result.stdout.startswith("FAIL:"))
+
 
 
 if __name__ == "__main__":
