@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -44,6 +45,47 @@ class RenderAllSummariesTests(unittest.TestCase):
 
             with self.assertRaises(ValueError):
                 render_all(audit, out_dir)
+
+
+class RenderAllEmptyAndCliTests(unittest.TestCase):
+    def test_header_only_audit_raises(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = Path(tmp) / "audit.csv"
+            audit.write_text(HEADER, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                render_all(audit, Path(tmp) / "summaries")
+
+    def _run_cli(self, audit: Path, out_dir: Path) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "render_all_summaries.py"),
+                str(audit),
+                str(out_dir),
+            ],
+            capture_output=True,
+            text=True,
+        )
+
+    def test_cli_success_reports_count(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = write_audit(tmp)
+            out_dir = Path(tmp) / "summaries"
+            result = self._run_cli(audit, out_dir)
+            self.assertEqual(result.returncode, 0, msg=result.stderr)
+            self.assertEqual(result.stdout.strip(), "OK: rendered 2 summaries.")
+            self.assertTrue((out_dir / "v1.md").is_file())
+
+    def test_cli_second_run_refuses_overwrite(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = write_audit(tmp)
+            out_dir = Path(tmp) / "summaries"
+            first = self._run_cli(audit, out_dir)
+            self.assertEqual(first.returncode, 0, msg=first.stderr)
+            second = self._run_cli(audit, out_dir)
+            self.assertEqual(second.returncode, 1)
+            self.assertTrue(second.stdout.startswith("FAIL:"))
+
 
 
 if __name__ == "__main__":
