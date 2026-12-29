@@ -1,4 +1,5 @@
 import csv
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -69,6 +70,44 @@ class ApplyReviewTests(unittest.TestCase):
 
             self.assertTrue(any("empty reason" in p for p in problems))
             self.assertFalse(output.exists())
+
+
+class ApplyReviewCliTests(unittest.TestCase):
+    def _run_cli(self, decisions_text: str, tmp: str) -> subprocess.CompletedProcess:
+        audit = write_audit(tmp)
+        decisions = Path(tmp) / "decisions.tsv"
+        decisions.write_text(decisions_text, encoding="utf-8")
+        output = Path(tmp) / "reviewed.csv"
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "apply_review.py"),
+                str(audit),
+                str(decisions),
+                str(output),
+            ],
+            capture_output=True, text=True,
+        )
+        return result
+
+    def test_cli_success_applies_decisions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._run_cli(
+                "variant\tdecision\treason\nv1\tapproved\trule and versions verified\n", tmp
+            )
+            self.assertEqual(result.returncode, 0, msg=result.stderr)
+            self.assertEqual(result.stdout.strip(), "OK: review decisions applied.")
+            with (Path(tmp) / "reviewed.csv").open(newline="", encoding="utf-8") as handle:
+                rows = {r["variant"]: r["review_status"] for r in csv.DictReader(handle)}
+            self.assertEqual(rows["v1"], "approved")
+
+    def test_cli_unknown_variant_fails_and_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self._run_cli("variant\tdecision\treason\nvX\tapproved\tok\n", tmp)
+            self.assertEqual(result.returncode, 1)
+            self.assertTrue(result.stdout.startswith("FAIL:"))
+            self.assertFalse((Path(tmp) / "reviewed.csv").exists())
+
 
 
 if __name__ == "__main__":
