@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -37,6 +38,27 @@ class CheckAuditTableTests(unittest.TestCase):
             problems = check(write(tmp, bad))
             self.assertTrue(any("bare/empty" in p for p in problems))
             self.assertTrue(any("review_status" in p for p in problems))
+
+
+class CheckAuditTableCliTests(unittest.TestCase):
+    def _run_cli(self, body: str, header: str = HEADER) -> subprocess.CompletedProcess:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write(tmp, body, header=header)
+            return subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "check_audit_table.py"), str(path)],
+                capture_output=True, text=True,
+            )
+
+    def test_cli_success_exact_message(self) -> None:
+        result = self._run_cli(GOOD_ROW)
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertEqual(result.stdout.strip(), "OK: audit table satisfies the format and gate vocabulary.")
+
+    def test_cli_wrong_header_fails(self) -> None:
+        result = self._run_cli(GOOD_ROW, header="variant,consequence\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("header must be exactly", result.stdout)
+
 
 
 if __name__ == "__main__":
