@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -48,6 +49,39 @@ class CheckSummaryFilesTests(unittest.TestCase):
             )
             problems = check(audit, summaries)
             self.assertTrue(any("does not match audit status" in p for p in problems))
+
+
+class CheckSummaryFilesCliTests(unittest.TestCase):
+    def _run_cli(self, audit: Path, summaries: Path) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "check_summary_files.py"),
+                str(audit),
+                str(summaries),
+            ],
+            capture_output=True, text=True,
+        )
+
+    def test_cli_success_exact_message(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = setup_audit(tmp)
+            summaries = Path(tmp) / "summaries"
+            summaries.mkdir()
+            (summaries / "v1.md").write_text(render_summary(audit, "v1"), encoding="utf-8")
+            result = self._run_cli(audit, summaries)
+            self.assertEqual(result.returncode, 0, msg=result.stderr)
+            self.assertEqual(result.stdout.strip(), "OK: every audit row has a matching rendered summary.")
+
+    def test_cli_missing_summary_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = setup_audit(tmp)
+            summaries = Path(tmp) / "summaries"
+            summaries.mkdir()
+            result = self._run_cli(audit, summaries)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("summary file missing", result.stdout)
+
 
 
 if __name__ == "__main__":
