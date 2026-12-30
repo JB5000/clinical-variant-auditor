@@ -23,7 +23,13 @@ REQUIRED = [
     "review_status",
 ]
 STATUSES = {"pending_review", "approved", "rejected"}
-BARE_ZERO = {"0", "0.0", "0.00", ""}
+def _is_bare_zero(value: str) -> bool:
+    if not value:
+        return True
+    try:
+        return float(value) == 0.0
+    except ValueError:
+        return False
 
 
 def check(path: Path) -> list[str]:
@@ -45,7 +51,7 @@ def check(path: Path) -> list[str]:
         if status not in STATUSES:
             problems.append(f"row {number}: review_status {status!r} not in {sorted(STATUSES)}")
         frequency = (row.get("population_frequency") or "").strip()
-        if frequency in BARE_ZERO:
+        if _is_bare_zero(frequency):
             problems.append(
                 f"row {number}: population_frequency is bare/empty ({frequency!r}); "
                 "absence must be stated in words, never as zero"

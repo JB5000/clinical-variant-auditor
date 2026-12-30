@@ -61,5 +61,25 @@ class CheckAuditTableCliTests(unittest.TestCase):
 
 
 
+class BareZeroSpellingTests(unittest.TestCase):
+    def test_all_zero_spellings_are_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for spelling in ("0.000", "-0", "00", "0e0", " 0 "):
+                with self.subTest(spelling=spelling):
+                    row = GOOD_ROW.replace("0.0012 in gnomAD v4", spelling)
+                    problems = check(write(tmp, row))
+                    self.assertTrue(
+                        any("bare/empty" in p for p in problems),
+                        f"{spelling!r} devia ser recusado como zero nu: {problems}",
+                    )
+
+    def test_small_frequency_and_worded_absence_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            plain = GOOD_ROW.replace("0.0012 in gnomAD v4", "0.001")
+            self.assertEqual(check(write(tmp, plain)), [])
+            worded = GOOD_ROW.replace("0.0012 in gnomAD v4", "absent from gnomAD v4")
+            self.assertEqual(check(write(tmp, worded)), [])
+
+
 if __name__ == "__main__":
     unittest.main()
