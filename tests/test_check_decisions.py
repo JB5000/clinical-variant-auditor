@@ -95,5 +95,36 @@ class CheckDecisionsCliTests(unittest.TestCase):
 
 
 
+class DecisionDuplicateAndSpellingTests(unittest.TestCase):
+    HEADER = "variant\tdecision\treason\n"
+    KNOWN = {"v1", "v2"}
+
+    def _write(self, directory: str, body: str) -> Path:
+        path = Path(directory) / "decisions.tsv"
+        path.write_text(self.HEADER + body, encoding="utf-8")
+        return path
+
+    def test_duplicate_decision_is_a_problem_and_last_one_wins(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, "v1\tapproved\tfirst reason\nv1\trejected\tsecond reason\n")
+            decisions, problems = load_decisions(path, self.KNOWN)
+            self.assertTrue(any("duplicate decision for 'v1'" in p for p in problems))
+            self.assertEqual(decisions, {"v1": "rejected"})
+
+    def test_padded_decision_and_reason_are_stripped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, "v1\t approved \t  verified  \n")
+            decisions, problems = load_decisions(path, self.KNOWN)
+            self.assertEqual(problems, [])
+            self.assertEqual(decisions, {"v1": "approved"})
+
+    def test_uppercase_decision_and_blank_reason_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, "v1\tAPPROVED\treason\nv2\tapproved\t \n")
+            _decisions, problems = load_decisions(path, self.KNOWN)
+            self.assertTrue(any("decision 'APPROVED' not in" in p for p in problems))
+            self.assertTrue(any("empty reason for 'v2'" in p for p in problems))
+
+
 if __name__ == "__main__":
     unittest.main()
