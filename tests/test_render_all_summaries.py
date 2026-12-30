@@ -88,5 +88,42 @@ class RenderAllEmptyAndCliTests(unittest.TestCase):
 
 
 
+class RenderAllRefusalTests(unittest.TestCase):
+    HEADER = "variant,consequence,population_frequency,clinvar_overlap,source_versions,review_status\n"
+    ROW1 = (
+        "chr1:1:A:G,missense,0.001 in gnomAD v4,no match in ClinVar 2024-10,"
+        "gnomAD v4 GRCh38 + ClinVar 2024-10,pending_review\n"
+    )
+    ROW2 = (
+        "chr1:2:C:T,missense,0.002 in gnomAD v4,no match in ClinVar 2024-10,"
+        "gnomAD v4 GRCh38 + ClinVar 2024-10,pending_review\n"
+    )
+
+    def _write_audit(self, directory: str, body: str) -> Path:
+        path = Path(directory) / "audit.csv"
+        path.write_text(self.HEADER + body, encoding="utf-8")
+        return path
+
+    def test_one_existing_summary_refuses_everything(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = self._write_audit(tmp, self.ROW1 + self.ROW2)
+            out_dir = Path(tmp) / "summaries"
+            out_dir.mkdir()
+            (out_dir / "chr1_1_A_G.md").write_text("old generation", encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                render_all(audit, out_dir)
+            self.assertIn("refusing to overwrite existing summaries", str(ctx.exception))
+            self.assertFalse((out_dir / "chr1_2_C_T.md").exists())
+
+    def test_duplicate_variant_refuses_and_creates_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = self._write_audit(tmp, self.ROW1 + self.ROW1)
+            out_dir = Path(tmp) / "summaries"
+            with self.assertRaises(ValueError) as ctx:
+                render_all(audit, out_dir)
+            self.assertIn("appears 2 times", str(ctx.exception))
+            self.assertFalse(out_dir.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
