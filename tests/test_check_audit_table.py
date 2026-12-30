@@ -81,5 +81,22 @@ class BareZeroSpellingTests(unittest.TestCase):
             self.assertEqual(check(write(tmp, worded)), [])
 
 
+class AuditToleranceTests(unittest.TestCase):
+    def test_crlf_line_endings_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "audit.csv"
+            path.write_bytes((HEADER + GOOD_ROW).replace("\n", "\r\n").encode("utf-8"))
+            self.assertEqual(check(path), [])
+
+    def test_padded_review_status_is_stripped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            row = GOOD_ROW.replace("pending_review", " approved ")
+            self.assertEqual(check(write(tmp, row)), [])
+
+    def test_header_only_table_has_no_data_rows(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(check(write(tmp, "")), ["audit table has no data rows"])
+
+
 if __name__ == "__main__":
     unittest.main()
