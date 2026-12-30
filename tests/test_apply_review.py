@@ -110,5 +110,36 @@ class ApplyReviewCliTests(unittest.TestCase):
 
 
 
+class ApplyReviewGuardTests(unittest.TestCase):
+    def test_header_only_decisions_write_unchanged_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = write_audit(tmp)
+            decisions = Path(tmp) / "decisions.tsv"
+            decisions.write_text("variant\tdecision\treason\n", encoding="utf-8")
+            output = Path(tmp) / "reviewed.csv"
+
+            self.assertEqual(apply_review(audit, decisions, output), [])
+            self.assertTrue(output.is_file())
+            self.assertEqual(check_audit(output), [])
+            with output.open(newline="", encoding="utf-8") as handle:
+                rows = {r["variant"]: r["review_status"] for r in csv.DictReader(handle)}
+            self.assertEqual(rows, {"v1": "pending_review", "v2": "pending_review"})
+
+    def test_invalid_audit_refuses_and_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = Path(tmp) / "audit.csv"
+            audit.write_text(
+                HEADER + audit_row("v1").replace("0.001 in gnomAD v4", "0"),
+                encoding="utf-8",
+            )
+            decisions = Path(tmp) / "decisions.tsv"
+            decisions.write_text("variant\tdecision\treason\n", encoding="utf-8")
+            output = Path(tmp) / "reviewed.csv"
+
+            problems = apply_review(audit, decisions, output)
+            self.assertTrue(any("bare/empty" in p for p in problems))
+            self.assertFalse(output.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
