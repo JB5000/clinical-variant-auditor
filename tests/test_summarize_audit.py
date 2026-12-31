@@ -56,5 +56,23 @@ class SummarizeAuditCliTests(unittest.TestCase):
 
 
 
+class PaddedStatusCountingTests(unittest.TestCase):
+    HEADER = "variant,consequence,population_frequency,clinvar_overlap,source_versions,review_status\n"
+
+    def test_padded_status_counts_under_the_clean_status(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "audit.csv"
+            path.write_text(
+                self.HEADER
+                + "v1,missense,0.001 in gnomAD v4,no match,src v1, approved \n"
+                + "v2,missense,0.001 in gnomAD v4,no match,src v1,pending_review\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                summarize(path),
+                {"pending_review": 1, "approved": 1, "rejected": 0, "total": 2},
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
