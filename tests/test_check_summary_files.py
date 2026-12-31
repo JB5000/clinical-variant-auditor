@@ -84,5 +84,45 @@ class CheckSummaryFilesCliTests(unittest.TestCase):
 
 
 
+class SummaryFileToleranceTests(unittest.TestCase):
+    HEADER = "variant,consequence,population_frequency,clinvar_overlap,source_versions,review_status\n"
+
+    def _row(self, variant: str) -> str:
+        return (
+            f"{variant},missense,0.001 in gnomAD v4,no match in ClinVar 2024-10,"
+            "gnomAD v4 GRCh38 + ClinVar 2024-10,pending_review\n"
+        )
+
+    def _summary_text(self, variant: str) -> str:
+        return (
+            f"**Variant:** `{variant}`\n\n"
+            "**What the records say**\n\n"
+            "- records\n\n"
+            "**Review status**\n\n"
+            "- pending_review\n"
+        )
+
+    def test_unrelated_files_in_the_directory_are_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = Path(tmp) / "audit.csv"
+            audit.write_text(self.HEADER + self._row("v1"), encoding="utf-8")
+            summaries = Path(tmp) / "summaries"
+            summaries.mkdir()
+            (summaries / "v1.md").write_text(self._summary_text("v1"), encoding="utf-8")
+            (summaries / "random_notes.md").write_text("not a variant summary", encoding="utf-8")
+            self.assertEqual(check(audit, summaries), [])
+
+    def test_variant_with_slash_and_colon_maps_to_filename(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = Path(tmp) / "audit.csv"
+            audit.write_text(self.HEADER + self._row("a/b:1"), encoding="utf-8")
+            summaries = Path(tmp) / "summaries"
+            summaries.mkdir()
+            (summaries / summary_filename("a/b:1")).write_text(
+                self._summary_text("a/b:1"), encoding="utf-8"
+            )
+            self.assertEqual(check(audit, summaries), [])
+
+
 if __name__ == "__main__":
     unittest.main()
