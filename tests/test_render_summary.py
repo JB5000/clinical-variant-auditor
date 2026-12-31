@@ -79,5 +79,32 @@ class RenderSummaryCliTests(unittest.TestCase):
 
 
 
+class RenderExactTextTests(unittest.TestCase):
+    def test_rendered_text_matches_the_template_exactly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "audit.csv"
+            path.write_text(
+                "variant,consequence,population_frequency,clinvar_overlap,source_versions,review_status\n"
+                "v1,missense,0.001 in gnomAD v4,no match in ClinVar 2024-10,"
+                "gnomAD v4 GRCh38 + ClinVar 2024-10,pending_review\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                render_summary(path, "v1"),
+                "**Variant:** `v1`\n"
+                "\n"
+                "**What the records say**\n"
+                "\n"
+                "- Consequence: missense\n"
+                "- Population frequency: 0.001 in gnomAD v4\n"
+                "- ClinVar: no match in ClinVar 2024-10\n"
+                "- Source versions: gnomAD v4 GRCh38 + ClinVar 2024-10\n"
+                "\n"
+                "**Review status**\n"
+                "\n"
+                "- pending_review\n",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
