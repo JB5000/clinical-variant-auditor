@@ -90,5 +90,32 @@ class FreezeBlockCliInvalidTests(unittest.TestCase):
             self.assertIn("bare/empty", result.stdout)
 
 
+class FreezeBlockRuleCountsTests(unittest.TestCase):
+    def test_all_absent_outcomes_count_as_without(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "audit.csv"
+            path.write_text(
+                "variant,consequence,population_frequency,clinvar_overlap,source_versions,review_status\n"
+                "v1,not in source records,no population frequency,no match,src v1,pending_review\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                freeze_block(path),
+                "## Freeze record (from validated audit table)\n"
+                "\n"
+                "- variants: 1\n"
+                "- pending_review: 1\n"
+                "- approved: 0\n"
+                "- rejected: 0\n"
+                "- with_population_frequency: 0\n"
+                "- without_population_frequency: 1\n"
+                "- with_clinvar_match: 0\n"
+                "- without_clinvar_match: 1\n"
+                "- with_consequence: 0\n"
+                "- without_consequence: 1\n"
+                "- checker: PASS\n",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
