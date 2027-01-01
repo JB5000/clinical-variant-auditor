@@ -68,5 +68,27 @@ class FreezeRuleCountTests(unittest.TestCase):
             )
 
 
+class FreezeBlockCliInvalidTests(unittest.TestCase):
+    def test_cli_bare_zero_frequency_fails(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "audit.csv"
+            path.write_text(
+                "variant,consequence,population_frequency,clinvar_overlap,source_versions,review_status\n"
+                "v1,missense,0,no match,src v1,pending_review\n",
+                encoding="utf-8",
+            )
+            script = Path(__file__).resolve().parents[1] / "scripts" / "freeze_block.py"
+            result = subprocess.run(
+                [sys.executable, str(script), str(path)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertTrue(result.stdout.startswith("FAIL:"))
+            self.assertIn("bare/empty", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
